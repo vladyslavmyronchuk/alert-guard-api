@@ -2,7 +2,8 @@ import os
 import subprocess
 from fastapi import FastAPI
 from dotenv import load_dotenv
-
+from contextlib import asynccontextmanager
+from app.database import init_db, get_db_connection
 load_dotenv()
 
 APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
@@ -22,17 +23,37 @@ def get_git_commit_hash() -> str:
         return "unknown"
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="AlertGuard API",
     description="API-сервіс моніторингу повітряних тривог та локацій",
     version=APP_VERSION,
+    lifespan=lifespan,
 )
 
 
 @app.get("/health", tags=["Service"])
 def health_check():
+    try:
+        conn = get_db_connection()
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) FROM api_keys WHERE is_active = 1")
+        active_keys = cursor.fetchone()[0]
+        conn.close()
+        db_status = "connected"
+    except Exception as exc:
+        db_status = f"error: {exc}"
+        active_keys = 0
+
     return {
-        "status": "ok",
+        "status": "ok" if db_status == "connected" else "degraded",
+        "database": db_status,
+        "active_api_keys": active_keys,
         "external_token_configured": bool(os.getenv("UKRAINE_ALARM_TOKEN")),
     }
 
