@@ -3,11 +3,20 @@ import subprocess
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Literal
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from dotenv import load_dotenv
+
 from app.database import init_db, get_db_connection
 from app.security import verify_api_key, write_request_log
 from app.schemas import WatchlistCreate, WatchlistUpdate, WatchlistOut
+from app.alarm_client import (
+    get_regions,
+    get_active_alerts,
+    get_region_alert,
+    get_region_history,
+    get_sync_status,
+)
+
 load_dotenv()
 
 APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
@@ -56,6 +65,8 @@ async def log_api_requests(request: Request, call_next):
     return response
 
 
+# --- Службові ендпоінти (публічні, без X-API-Key) ---
+
 @app.get("/health", tags=["Service"])
 def health_check():
     try:
@@ -93,7 +104,7 @@ def get_current_key_owner(client: dict = Depends(verify_api_key)):
     }
 
 
-# --- CRUD для об'єктів моніторингу (5 ендпоінтів) ---
+# --- CRUD та аналітика об'єктів моніторингу ---
 
 @app.post(
     "/watchlist",
@@ -140,6 +151,46 @@ def list_watchlist_items(
     rows = cursor.fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+@app.get("/watchlist/status", tags=["Watchlist"])
+async def check_watchlist_alerts(client: dict = Depends(verify_api_key)):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM watchlist ORDER BY id DESC")
+    items = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+
+    active_alerts = await get_active_alerts()
+    alerts_by_region = {
+        str(alert.get("regionId")): alert
+        for alert in active_alerts
+        if isinstance(alert, dict) and alert.get("regionId") is not None
+    }
+
+    results = []
+    active_count = 0
+    for item in items:
+        region_key = str(item["region_id"])
+        alert_info = alerts_by_region.get(region_key)
+        is_alert = alert_info is not None
+        if is_alert:
+            active_count += 1
+        results.append(
+            {
+                **item,
+                "alert_active": is_alert,
+                "region_name": alert_info.get("regionName") if alert_info else None,
+                "active_alerts": alert_info.get("activeAlerts", []) if alert_info else [],
+                "last_update": alert_info.get("lastUpdate") if alert_info else None,
+            }
+        )
+
+    return {
+        "total_objects": len(results),
+        "alerts_active_count": active_count,
+        "items": results,
+    }
 
 
 @app.get("/watchlist/{item_id}", response_model=WatchlistOut, tags=["Watchlist"])
@@ -208,3 +259,61 @@ def delete_watchlist_item(
             detail=f"Об'єкт із id={item_id} не знайдено",
         )
     return {"deleted": True, "id": item_id}
+
+
+# --- Інтеграція із зовнішнім API UkraineAlarm v3 ---
+
+@app.get("/regions", tags=["Alerts"])
+async def fetch_regions(
+    force_refresh: bool = False,
+    client: dict = Depends(verify_api_key),
+):
+    return await get_regions(force_refresh=force_refresh)
+
+
+@app.get("/alerts/active", tags=["Alerts"])
+async def fetch_active_alerts(client: dict = Depends(verify_api_key)):
+    alerts = await get_active_alerts()
+    return {
+        "count": len(alerts) if isinstance(alerts, list) else 0,
+        "alerts": alerts,
+    }
+
+
+@app.get("/alerts/region/{region_id}", tags=["Alerts"])
+async def fetch_region_alert(
+    region_id: str,
+    client: dict = Depends(verify_api_key),
+):
+    return await get_region_alert(region_id)
+
+
+@app.get("/alerts/history/{region_id}", tags=["Alerts"])
+async def fetch_region_history(
+    region_id: str,
+    client: dict = Depends(verify_api_key),
+):
+    return await get_region_history(region_id)
+
+
+@app.get("/alerts/sync-status", tags=["Alerts"])
+async def fetch_sync_status(client: dict = Depends(verify_api_key)):
+    return await get_sync_status()
+
+
+# --- Аудит та логи запитів ---
+
+@app.get("/logs", tags=["Audit"])
+def get_request_logs(
+    limit: int = Query(default=50, ge=1, le=200),
+    client: dict = Depends(verify_api_key),
+):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT * FROM request_logs ORDER BY id DESC LIMIT ?",
+        (limit,),
+    )
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
