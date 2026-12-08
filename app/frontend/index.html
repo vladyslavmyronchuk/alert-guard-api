@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlertGuard SOC — Центр моніторингу тривог та об'єктів</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0f172a;
+      --surface-2: #1e293b;
+      --surface-3: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --ok: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 18px;
+    }
+    .container { max-width: 1360px; margin: 0 auto; }
+
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #131c31 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 10px;
+      background: rgba(59, 130, 246, 0.15);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      display: grid; place-items: center;
+      font-weight: 800; color: #60a5fa; font-size: 1.1rem;
+    }
+    .brand h1 { font-size: 1.3rem; letter-spacing: -0.01em; }
+    .brand .sub { font-size: 0.84rem; color: var(--muted); }
+    .status-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .pill.ok { border-color: rgba(16, 185, 129, 0.45); color: #34d399; }
+    .pill.ok .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .pill.err { border-color: rgba(239, 68, 68, 0.45); color: #f87171; }
+    .pill.err .dot { background: var(--danger); }
+
+    .control-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .control-bar label { font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+    input, select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus { border-color: var(--primary); }
+    .key-input { flex: 1; min-width: 230px; font-family: ui-monospace, SFMono-Regular, monospace; }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.sec { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+    button.sec:hover { background: var(--surface-3); }
+    button.sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 6px; }
+    button.warn-btn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    button.warn-btn:hover { background: rgba(245, 158, 11, 0.28); }
+    button.danger-btn { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    button.danger-btn:hover { background: rgba(239, 68, 68, 0.3); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 960px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 520px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-card.alert-pulse {
+      border-color: rgba(239, 68, 68, 0.7);
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.14), var(--surface));
+    }
+    .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.75rem; font-weight: 800; margin-top: 4px; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 9px 16px;
+      border-radius: 9px;
+      font-weight: 600;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .split-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .split-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .card-head h2 { font-size: 1.06rem; }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-size: 0.83rem; color: var(--muted); margin-bottom: 4px; }
+    .form-group input, .form-group select { width: 100%; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .toolbar input { flex: 1; min-width: 180px; }
+    .obj-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .obj-card.danger-state {
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.09);
+    }
+    .obj-title { font-weight: 700; font-size: 1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .obj-meta { font-size: 0.83rem; color: var(--muted); margin-top: 4px; }
+    .prio-tag {
+      font-size: 0.72rem; padding: 2px 7px; border-radius: 5px; font-weight: 700; text-transform: uppercase;
+    }
+    .prio-high { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .prio-medium { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .prio-low { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+
+    .state-badge {
+      padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.03em;
+    }
+    .state-badge.alarm { background: var(--danger); color: #fff; }
+    .state-badge.clear { background: rgba(16, 185, 129, 0.18); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+
+    .alerts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 12px;
+    }
+    .alert-tile {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .alert-tile-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .alert-tile h3 { font-size: 0.96rem; }
+    .alert-types { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .type-chip {
+      font-size: 0.73rem; background: rgba(239, 68, 68, 0.22); color: #fecaca;
+      padding: 2px 7px; border-radius: 4px; font-weight: 600;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.6); }
+    .http-code { font-family: monospace; font-weight: 700; padding: 2px 7px; border-radius: 4px; }
+    .http-2xx { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .http-4xx { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .http-5xx { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+    pre.json-out {
+      background: #04070d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 0.82rem;
+      color: #a5f3fc;
+      max-height: 360px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      display: none; place-items: center; z-index: 50; padding: 16px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 460px;
+      padding: 22px;
+    }
+
+    .toast-box {
+      position: fixed; right: 18px; bottom: 18px;
+      display: flex; flex-direction: column; gap: 8px; z-index: 100;
+    }
+    .toast {
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 15px; border-radius: 9px;
+      font-size: 0.86rem; box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      max-width: 360px;
+    }
+    .toast.ok { border-left: 4px solid var(--ok); }
+    .toast.err { border-left: 4px solid var(--danger); }
+    .empty { text-align: center; color: var(--muted); padding: 22px 10px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">AG</div>
+        <div>
+          <h1>AlertGuard SOC — Моніторинг повітряних тривог</h1>
+          <div class="sub">Владислав Мирончук • Група КІСК-11 • FastAPI + UkraineAlarm v3 + SQLite</div>
+        </div>
+      </div>
+      <div class="status-strip">
+        <span id="healthBadge" class="pill"><span class="dot"></span>GET /health...</span>
+        <span id="versionBadge" class="pill">GET /version...</span>
+        <a id="swaggerLink" href="http://127.0.0.1:5001/docs" target="_blank" class="pill" style="text-decoration:none;color:#93c5fd;">Swagger /docs ↗</a>
+      </div>
+    </header>
+
+    <!-- Auth & Controls Bar -->
+    <div class="control-bar">
+      <label for="apiKeyInput">X-API-Key:</label>
+      <input id="apiKeyInput" class="key-input" type="password" placeholder="Введіть API-ключ (напр. ag-vladyslav-key-2026)" />
+      <button onclick="connectApi()">Підключити</button>
+      <button class="sec" onclick="refreshDashboard()">Оновити все</button>
+      <button id="autoRefreshBtn" class="sec" onclick="toggleAutoRefresh()">Автооновлення: ВИМК</button>
+      <span id="authBadge" class="pill"><span class="dot"></span>Не авторизовано</span>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Об'єктів під наглядом</div>
+        <div id="kpiTotalObj" class="kpi-val">—</div>
+        <div class="kpi-sub">База SQLite (watchlist)</div>
+      </div>
+      <div id="kpiAlertCard" class="kpi-card">
+        <div class="kpi-label">Об'єкти в зоні тривоги</div>
+        <div id="kpiObjAlerts" class="kpi-val">—</div>
+        <div class="kpi-sub">Звірка GET /watchlist/status</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Активні тривоги в Україні</div>
+        <div id="kpiUkraineAlerts" class="kpi-val">—</div>
+        <div class="kpi-sub">Регіонів та громад зараз</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Синхронізація шлюзу</div>
+        <div id="kpiSyncIndex" class="kpi-val">—</div>
+        <div id="kpiRegionsMeta" class="kpi-sub">GET /alerts/sync-status</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tab-watchlist" onclick="switchTab('tab-watchlist', this)">1. Об'єкти моніторингу (CRUD)</button>
+      <button class="tab-btn" data-tab="tab-inspector" onclick="switchTab('tab-inspector', this)">2. Інспектор регіону та історія</button>
+      <button class="tab-btn" data-tab="tab-ukraine" onclick="switchTab('tab-ukraine', this)">3. Всі тривоги України</button>
+      <button class="tab-btn" data-tab="tab-audit" onclick="switchTab('tab-audit', this)">4. Аудит логів та API-консоль</button>
+    </div>
+
+    <!-- TAB 1: WATCHLIST -->
+    <div id="tab-watchlist" class="tab-pane active">
+      <div class="split-grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Додати новий об'єкт</h2>
+            <span class="pill">POST /watchlist</span>
+          </div>
+          <form onsubmit="createWatchlistItem(event)">
+            <div class="form-group">
+              <label>Назва об'єкта *</label>
+              <input id="newName" type="text" placeholder="Напр. Львів — ЦОД №1" required minlength="2" maxlength="100" />
+            </div>
+            <div class="form-group">
+              <label>Регіон / громада (ID або пошук зі списку) *</label>
+              <input id="newRegion" list="regionsList" placeholder="Напр. 27 (Львівська область)" required />
+              <datalist id="regionsList"></datalist>
+            </div>
+            <div class="form-group">
+              <label>Пріоритет критичності</label>
+              <select id="newPriority">
+                <option value="high">High — Високий</option>
+                <option value="medium" selected>Medium — Середній</option>
+                <option value="low">Low — Низький</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Примітка</label>
+              <input id="newNote" type="text" placeholder="Відповідальний, резервне живлення..." maxlength="300" />
+            </div>
+            <button type="submit" style="width:100%;justify-content:center;">Зберегти в моніторинг</button>
+          </form>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span id="regionsCacheLabel" style="font-size:0.8rem;color:var(--muted);">Довідник регіонів: не завантажено</span>
+            <button class="sec sm" onclick="loadRegions(true)">Оновити кеш</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Статус об'єктів під наглядом</h2>
+            <span class="pill">GET /watchlist/status</span>
+          </div>
+          <div class="toolbar">
+            <input id="watchSearch" type="text" placeholder="Пошук за назвою, приміткою або ID..." oninput="renderWatchlist()" />
+            <select id="watchPrioFilter" onchange="renderWatchlist()">
+              <option value="all">Усі пріоритети</option>
+              <option value="high">Тільки High</option>
+              <option value="medium">Тільки Medium</option>
+              <option value="low">Тільки Low</option>
+            </select>
+          </div>
+          <div id="watchlistContainer">
+            <div class="empty">Введіть X-API-Key зверху та натисніть «Підключити»</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: REGION INSPECTOR & HISTORY -->
+    <div id="tab-inspector" class="tab-pane">
+      <div class="card">
+        <div class="card-head">
+          <h2>Перевірка конкретного регіону та історії тривог</h2>
+          <span class="pill">GET /alerts/region/{id} • /alerts/history/{id}</span>
+        </div>
+        <div class="toolbar">
+          <input id="inspectRegionInput" list="regionsList" placeholder="Введіть region_id (напр. 27 або 31)" style="max-width:300px;" />
+          <button onclick="inspectRegion()">Перевірити регіон</button>
+          <button class="sec sm" onclick="quickInspect('27')">Львівська (27)</button>
+          <button class="sec sm" onclick="quickInspect('31')">м. Київ (31)</button>
+          <button class="sec sm" onclick="quickInspect('22')">Харківська (22)</button>
+          <button class="sec sm" onclick="quickInspect('18')">Одеська (18)</button>
+          <button class="sec sm" onclick="quickInspect('9')">Дніпропетровська (9)</button>
+        </div>
+
+        <div id="regionLiveResult" style="margin-bottom:18px;">
+          <div class="empty">Оберіть регіон або введіть його ID, щоб отримати поточний стан та останні 25 тривог</div>
+        </div>
+
+        <div id="regionHistoryWrap" style="display:none;">
+          <h3 style="font-size:0.98rem;margin-bottom:10px;">Історія останніх тривог регіону</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Тип загрози</th>
+                  <th>Початок</th>
+                  <th>Відбій</th>
+                  <th>Тривалість</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: ALL UKRAINE ACTIVE ALERTS -->
+    <div id="tab-ukraine" class="tab-pane">
+      <div class="card">
+        <div class="card-head">
+          <h2>Активні повітряні тривоги по Україні</h2>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span id="ukraineAlertsBadge" class="pill">0 активних</span>
+            <button class="sec sm" onclick="loadUkraineAlerts()">Оновити список</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <input id="ukraineSearch" type="text" placeholder="Фільтр за назвою області, району чи громади..." oninput="renderUkraineAlerts()" />
+        </div>
+        <div id="ukraineAlertsGrid" class="alerts-grid">
+          <div class="empty">Підключіть X-API-Key для перегляду активних тривог</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 4: AUDIT LOGS & API PLAYGROUND -->
+    <div id="tab-audit" class="tab-pane">
+      <div class="split-grid" style="grid-template-columns: 1fr 440px;">
+        <div class="card">
+          <div class="card-head">
+            <h2>Журнал звернень до API (SQLite Audit)</h2>
+            <div style="display:flex;gap:8px;">
+              <select id="logStatusFilter" onchange="renderLogs()">
+                <option value="all">Усі статуси</option>
+                <option value="2xx">Успішні (2xx)</option>
+                <option value="err">Помилки (4xx / 5xx)</option>
+              </select>
+              <button class="sec sm" onclick="loadLogs()">Оновити логи</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Власник ключа</th>
+                  <th>Метод</th>
+                  <th>Ендпоінт</th>
+                  <th>Код</th>
+                  <th>Час (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="logsTableBody">
+                <tr><td colspan="6" class="empty">Немає записів</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Інтерактивна API-консоль</h2>
+            <span class="pill">Live JSON</span>
+          </div>
+          <div class="form-group">
+            <label>Швидкий тестовий запит</label>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button class="sec sm" onclick="runRawEndpoint('/health', false)">GET /health</button>
+              <button class="sec sm" onclick="runRawEndpoint('/version', false)">GET /version</button>
+              <button class="sec sm" onclick="runRawEndpoint('/me', true)">GET /me</button>
+              <button class="sec sm" onclick="runRawEndpoint('/watchlist', true)">GET /watchlist</button>
+              <button class="sec sm" onclick="runRawEndpoint('/alerts/sync-status', true)">GET /sync-status</button>
+              <button class="warn-btn sm" onclick="runRawEndpoint('/me', false)">Тест 401 (без ключа)</button>
+              <button class="danger-btn sm" onclick="testRateLimit()">Тест 429 (Rate Limit)</button>
+            </div>
+          </div>
+          <div id="rawMeta" style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">Натисніть кнопку вище для перегляду JSON-відповіді</div>
+          <pre id="rawOutput" class="json-out">{ "hint": "Оберіть ендпоінт для перевірки відповіді сервера" }</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Modal (PUT /watchlist/{id}) -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="card-head">
+        <h2>Редагувати об'єкт</h2>
+        <span id="editModalBadge" class="pill">PUT /watchlist/1</span>
+      </div>
+      <form onsubmit="saveEditedItem(event)">
+        <input id="editId" type="hidden" />
+        <div class="form-group">
+          <label>Назва об'єкта *</label>
+          <input id="editName" type="text" required minlength="2" maxlength="100" />
+        </div>
+        <div class="form-group">
+          <label>ID регіону *</label>
+          <input id="editRegion" list="regionsList" required />
+        </div>
+        <div class="form-group">
+          <label>Пріоритет</label>
+          <select id="editPriority">
+            <option value="high">High — Високий</option>
+            <option value="medium">Medium — Середній</option>
+            <option value="low">Low — Низький</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Примітка</label>
+          <input id="editNote" type="text" maxlength="300" />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+          <button type="button" class="sec" onclick="closeEditModal()">Скасувати</button>
+          <button type="submit">Зберегти зміни</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastBox" class="toast-box"></div>
+
+  <script>
+    const API_BASE = window.location.hostname.includes("politechlinux.webuniverseua.com")
+      ? "https://api.vladyslav-myronchuk.politechlinux.webuniverseua.com"
+      : "http://127.0.0.1:5001";
+
+    document.getElementById("swaggerLink").href = `${API_BASE}/docs`;
+
+    let state = {
+      watchlistItems: [],
+      ukraineAlerts: [],
+      logs: [],
+      autoRefreshTimer: null
+    };
+
+    const ALERT_TYPE_LABELS = {
+      AIR: "Повітряна тривога",
+      ARTILLERY: "Загроза артобстрілу",
+      URBAN_FIGHTS: "Вуличні бої",
+      CHEMICAL: "Хімічна загроза",
+      NUCLEAR: "Радіаційна загроза",
+      INFO: "Інформаційне сповіщення"
+    };
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg, type = "ok") {
+      const box = document.getElementById("toastBox");
+      const el = document.createElement("div");
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    }
+
+    function getApiKey() {
+      return document.getElementById("apiKeyInput").value.trim();
+    }
+
+    async function apiRequest(path, options = {}, withAuth = true) {
+      const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+      if (withAuth) {
+        const key = getApiKey();
+        if (key) headers["X-API-Key"] = key;
+      }
+      const t0 = performance.now();
+      const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      const ms = Math.round(performance.now() - t0);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw { status: res.status, detail: data.detail || `HTTP ${res.status}`, data, ms };
+      }
+      return { data, status: res.status, ms };
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll(".tab-pane").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    async function loadServiceHealth() {
+      try {
+        const { data } = await apiRequest("/health", {}, false);
+        const hb = document.getElementById("healthBadge");
+        hb.innerHTML = `<span class="dot"></span>API: ${escapeHtml(data.status).toUpperCase()} • SQLite: ${escapeHtml(data.database)}`;
+        hb.className = "pill ok";
+      } catch {
+        const hb = document.getElementById("healthBadge");
+        hb.innerHTML = `<span class="dot"></span>API недоступний`;
+        hb.className = "pill err";
+      }
+
+      try {
+        const { data } = await apiRequest("/version", {}, false);
+        document.getElementById("versionBadge").textContent = `v${data.version} • git:${data.git_commit}`;
+      } catch {}
+    }
+
+    async function connectApi() {
+      const key = getApiKey();
+      if (!key) return showToast("Введіть X-API-Key", "err");
+      localStorage.setItem("ag_api_key", key);
+      await refreshDashboard();
+    }
+
+    async function refreshDashboard() {
+      const authBadge = document.getElementById("authBadge");
+      try {
+        const { data } = await apiRequest("/me");
+        authBadge.innerHTML = `<span class="dot"></span>Власник: ${escapeHtml(data.owner)}`;
+        authBadge.className = "pill ok";
+      } catch (err) {
+        authBadge.innerHTML = `<span class="dot"></span>Помилка ${err.status || ""}: ${escapeHtml(err.detail)}`;
+        authBadge.className = "pill err";
+        showToast(err.detail || "Помилка авторизації", "err");
+        return;
+      }
+
+      await loadWatchlistStatus();
+      await loadUkraineAlerts();
+      await loadSyncTelemetry();
+      await loadLogs();
+      await loadRegions(false);
+    }
+
+    async function loadRegions(forceRefresh = false) {
+      try {
+        const { data } = await apiRequest(`/regions?force_refresh=${forceRefresh}`);
+        const list = document.getElementById("regionsList");
+        const states = Array.isArray(data.regions) ? data.regions : (data.regions?.states || []);
+        const options = [];
+
+        states.forEach(st => {
+          options.push(`<option value="${escapeHtml(st.regionId)}">${escapeHtml(st.regionName)} (Область)</option>`);
+          if (Array.isArray(st.regionChildIds)) {
+            st.regionChildIds.forEach(ch => {
+              options.push(`<option value="${escapeHtml(ch.regionId)}">${escapeHtml(ch.regionName)} — ${escapeHtml(st.regionName)}</option>`);
+            });
+          }
+        });
+
+        list.innerHTML = options.join("");
+        document.getElementById("regionsCacheLabel").textContent =
+          `Довідник (${options.length}): ${data.source === "cache" ? "з кешу (1 год)" : "оновлено з API"}`;
+        if (forceRefresh) showToast("Довідник регіонів примусово оновлено", "ok");
+      } catch {}
+    }
+
+    async function loadWatchlistStatus() {
+      const container = document.getElementById("watchlistContainer");
+      try {
+        const { data } = await apiRequest("/watchlist/status");
+        state.watchlistItems = data.items || [];
+
+        document.getElementById("kpiTotalObj").textContent = data.total_objects;
+        document.getElementById("kpiObjAlerts").textContent = data.alerts_active_count;
+        const kpiCard = document.getElementById("kpiAlertCard");
+        if (data.alerts_active_count > 0) kpiCard.classList.add("alert-pulse");
+        else kpiCard.classList.remove("alert-pulse");
+
+        renderWatchlist();
+      } catch (err) {
+        container.innerHTML = `<div class="empty">Помилка завантаження: ${escapeHtml(err.detail)}</div>`;
+      }
+    }
+
+    function renderWatchlist() {
+      const container = document.getElementById("watchlistContainer");
+      const q = document.getElementById("watchSearch").value.trim().toLowerCase();
+      const prio = document.getElementById("watchPrioFilter").value;
+
+      const filtered = state.watchlistItems.filter(item => {
+        const matchPrio = prio === "all" || item.priority === prio;
+        const matchText = !q ||
+          item.name.toLowerCase().includes(q) ||
+          String(item.region_id).toLowerCase().includes(q) ||
+          (item.region_name || "").toLowerCase().includes(q) ||
+          (item.note || "").toLowerCase().includes(q);
+        return matchPrio && matchText;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="empty">Об'єктів не знайдено. Додайте перший у формі ліворуч.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => `
+        <div class="obj-card ${item.alert_active ? "danger-state" : ""}">
+          <div>
+            <div class="obj-title">
+              <span>${escapeHtml(item.name)}</span>
+              <span class="prio-tag prio-${escapeHtml(item.priority)}">${escapeHtml(item.priority)}</span>
+            </div>
+            <div class="obj-meta">
+              Region ID: <b>${escapeHtml(item.region_id)}</b>
+              ${item.region_name ? `(${escapeHtml(item.region_name)})` : ""}
+              ${item.note ? ` • ${escapeHtml(item.note)}` : ""}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="state-badge ${item.alert_active ? "alarm" : "clear"}">
+              ${item.alert_active ? "ТРИВОГА" : "СПОКІЙНО"}
+            </span>
+            <button class="sec sm" onclick="quickInspect('${escapeHtml(item.region_id)}', true)">Історія</button>
+            <button class="warn-btn sm" onclick="openEditModal(${item.id})">Редагувати</button>
+            <button class="danger-btn sm" onclick="deleteWatchlistItem(${item.id})">Видалити</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function createWatchlistItem(e) {
+      e.preventDefault();
+      const payload = {
+        name: document.getElementById("newName").value.trim(),
+        region_id: document.getElementById("newRegion").value.trim(),
+        priority: document.getElementById("newPriority").value,
+        note: document.getElementById("newNote").value.trim()
+      };
+      try {
+        await apiRequest("/watchlist", { method: "POST", body: JSON.stringify(payload) });
+        document.getElementById("newName").value = "";
+        document.getElementById("newNote").value = "";
+        showToast(`Об'єкт «${payload.name}» додано`, "ok");
+        await loadWatchlistStatus();
+        await loadLogs();
+      } catch (err) {
+        showToast(`Помилка (${err.status}): ${err.detail}`, "err");
+      }
+    }
+
+    async function openEditModal(id) {
+      try {
+        const { data } = await apiRequest(`/watchlist/${id}`);
+        document.getElementById("editId").value = data.id;
+        document.getElementById("editName").value = data.name;
+        document.getElementById("editRegion").value = data.region_id;
+        document.getElementById("editPriority").value = data.priority;
+        document.getElementById("editNote").value = data.note || "";
+        document.getElementById("editModalBadge").textContent = `PUT /watchlist/${id}`;
+        document.getElementById("editModal").classList.add("open");
+      } catch (err) {
+        showToast(err.detail, "err");
+      }
+    }
+
+    function closeEditModal() {
+      document.getElementById("editModal").classList.remove("open");
+    }
+
+    async function saveEditedItem(e) {
+      e.preventDefault();
+      const id = document.getElementById("editId").value;
+      const payload = {
+        name: document.getElementById("editName").value.trim(),
+        region_id: document.getElementById("editRegion").value.trim(),
+        priority: document.getElementById("editPriority").value,
+        note: document.getElementById("editNote").value.trim()
+      };
+      try {
+        await apiRequest(`/watchlist/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+        closeEditModal();
+        showToast(`Об'єкт #${id} оновлено`, "ok");
+        await loadWatchlistStatus();
+        await loadLogs();
+      } catch (err) {
+        showToast(`Помилка (${err.status}): ${err.detail}`, "err");
+      }
+    }
+
+    async function deleteWatchlistItem(id) {
+      try {
+        await apiRequest(`/watchlist/${id}`, { method: "DELETE" });
+        showToast(`Об'єкт #${id} видалено`, "ok");
+        await loadWatchlistStatus();
+        await loadLogs();
+      } catch (err) {
+        showToast(err.detail, "err");
+      }
+    }
+
+    async function loadUkraineAlerts() {
+      try {
+        const { data } = await apiRequest("/alerts/active");
+        state.ukraineAlerts = Array.isArray(data.alerts) ? data.alerts : [];
+        document.getElementById("kpiUkraineAlerts").textContent = data.count ?? state.ukraineAlerts.length;
+        document.getElementById("ukraineAlertsBadge").textContent = `${state.ukraineAlerts.length} активних`;
+        renderUkraineAlerts();
+      } catch (err) {
+        document.getElementById("ukraineAlertsGrid").innerHTML =
+          `<div class="empty">${escapeHtml(err.detail)}</div>`;
+      }
+    }
+
+    function renderUkraineAlerts() {
+      const grid = document.getElementById("ukraineAlertsGrid");
+      const q = document.getElementById("ukraineSearch").value.trim().toLowerCase();
+      const list = state.ukraineAlerts.filter(a =>
+        !q || (a.regionName || "").toLowerCase().includes(q) || String(a.regionId).includes(q)
+      );
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="empty">Активних тривог за цим фільтром не знайдено</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(a => {
+        const types = (a.activeAlerts || []).map(t =>
+          `<span class="type-chip">${escapeHtml(ALERT_TYPE_LABELS[t.type] || t.type || "Тривога")}</span>`
+        ).join("");
+        return `
+          <div class="alert-tile">
+            <div>
+              <div class="alert-tile-top">
+                <h3>${escapeHtml(a.regionName || "Регіон")}</h3>
+                <span class="pill" style="font-size:0.74rem;">ID: ${escapeHtml(a.regionId)}</span>
+              </div>
+              <div class="alert-types">${types || '<span class="type-chip">Повітряна тривога</span>'}</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+              <span style="font-size:0.76rem;color:var(--muted);">${escapeHtml((a.lastUpdate || "").replace("T", " ").slice(0, 19))}</span>
+              <button class="sec sm" onclick="quickAddFromAlert('${escapeHtml(a.regionId)}', '${escapeHtml(a.regionName || "Регіон")}')">+ В моніторинг</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function quickAddFromAlert(regionId, regionName) {
+      try {
+        await apiRequest("/watchlist", {
+          method: "POST",
+          body: JSON.stringify({
+            name: `${regionName} (Контроль)`,
+            region_id: String(regionId),
+            priority: "high",
+            note: "Додано зі стрічки активних тривог"
+          })
+        });
+        showToast(`Додано «${regionName}» у моніторинг`, "ok");
+        await loadWatchlistStatus();
+      } catch (err) {
+        showToast(err.detail, "err");
+      }
+    }
+
+    function quickInspect(regionId, switchTabFlag = false) {
+      document.getElementById("inspectRegionInput").value = regionId;
+      if (switchTabFlag) {
+        const btn = document.querySelector('[data-tab="tab-inspector"]');
+        switchTab("tab-inspector", btn);
+      }
+      inspectRegion();
+    }
+
+    async function inspectRegion() {
+      const regionId = document.getElementById("inspectRegionInput").value.trim();
+      if (!regionId) return showToast("Введіть ID регіону", "err");
+
+      const liveBox = document.getElementById("regionLiveResult");
+      const histWrap = document.getElementById("regionHistoryWrap");
+      liveBox.innerHTML = `<div class="empty">Завантаження даних для region_id=${escapeHtml(regionId)}...</div>`;
+
+      try {
+        const { data: regData } = await apiRequest(`/alerts/region/${encodeURIComponent(regionId)}`);
+        const item = Array.isArray(regData) ? regData[0] : regData;
+        const activeList = item?.activeAlerts || [];
+        const isAlarm = activeList.length > 0;
+
+        liveBox.innerHTML = `
+          <div class="obj-card ${isAlarm ? "danger-state" : ""}">
+            <div>
+              <div class="obj-title">${escapeHtml(item?.regionName || `Регіон ID ${regionId}`)}</div>
+              <div class="obj-meta">
+                Останнє оновлення: ${escapeHtml((item?.lastUpdate || "—").replace("T", " ").slice(0, 19))}
+                ${isAlarm ? ` • Загрози: ${activeList.map(x => ALERT_TYPE_LABELS[x.type] || x.type).join(", ")}` : ""}
+              </div>
+            </div>
+            <span class="state-badge ${isAlarm ? "alarm" : "clear"}">${isAlarm ? "ТРИВОГА АКТИВНА" : "ТРИВОГИ НЕМАЄ"}</span>
+          </div>
+        `;
+
+        const { data: histData } = await apiRequest(`/alerts/history/${encodeURIComponent(regionId)}`);
+        let alarms = [];
+        if (Array.isArray(histData) && histData[0]?.alarms) alarms = histData[0].alarms;
+        else if (histData?.alarms) alarms = histData.alarms;
+        else if (Array.isArray(histData)) alarms = histData;
+
+        const tbody = document.getElementById("historyTableBody");
+        if (!alarms.length) {
+          tbody.innerHTML = `<tr><td colspan="5" class="empty">Історія тривог порожня</td></tr>`;
+        } else {
+          tbody.innerHTML = alarms.slice(0, 25).map((a, idx) => {
+            const start = a.startDate ? new Date(a.startDate) : null;
+            const end = a.endDate ? new Date(a.endDate) : null;
+            let dur = "Триває";
+            if (start && end && !isNaN(start) && !isNaN(end)) {
+              const mins = Math.max(1, Math.round((end - start) / 60000));
+              dur = mins >= 60 ? `${Math.floor(mins / 60)} год ${mins % 60} хв` : `${mins} хв`;
+            }
+            return `
+              <tr>
+                <td>${idx + 1}</td>
+                <td><b>${escapeHtml(ALERT_TYPE_LABELS[a.alertType] || a.alertType || "Повітряна тривога")}</b></td>
+                <td>${escapeHtml((a.startDate || "—").replace("T", " ").slice(0, 19))}</td>
+                <td>${escapeHtml((a.endDate || "Активна").replace("T", " ").slice(0, 19))}</td>
+                <td>${dur}</td>
+              </tr>
+            `;
+          }).join("");
+        }
+        histWrap.style.display = "block";
+        await loadLogs();
+      } catch (err) {
+        liveBox.innerHTML = `<div class="empty">Помилка (${err.status || ""}): ${escapeHtml(err.detail)}</div>`;
+        histWrap.style.display = "none";
+      }
+    }
+
+    async function loadSyncTelemetry() {
+      try {
+        const { data } = await apiRequest("/alerts/sync-status");
+        document.getElementById("kpiSyncIndex").textContent = `#${data.lastActionIndex ?? "OK"}`;
+        document.getElementById("kpiRegionsMeta").textContent = "UkraineAlarm API v3 підключено";
+      } catch {}
+    }
+
+    async function loadLogs() {
+      try {
+        const { data } = await apiRequest("/logs?limit=60");
+        state.logs = Array.isArray(data) ? data : [];
+        renderLogs();
+      } catch {}
+    }
+
+    function renderLogs() {
+      const tbody = document.getElementById("logsTableBody");
+      const filter = document.getElementById("logStatusFilter").value;
+      const rows = state.logs.filter(l => {
+        if (filter === "2xx") return l.status_code >= 200 && l.status_code < 300;
+        if (filter === "err") return l.status_code >= 400;
+        return true;
+      });
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">Записів не знайдено</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(l => {
+        const cls = l.status_code < 300 ? "http-2xx" : (l.status_code < 500 ? "http-4xx" : "http-5xx");
+        return `
+          <tr>
+            <td>#${l.id}</td>
+            <td>${escapeHtml(l.api_key_owner)}</td>
+            <td><b>${escapeHtml(l.method)}</b></td>
+            <td><code>${escapeHtml(l.endpoint)}</code></td>
+            <td><span class="http-code ${cls}">${l.status_code}</span></td>
+            <td>${escapeHtml((l.timestamp || "").replace("T", " ").slice(0, 19))}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function runRawEndpoint(path, withAuth) {
+      const out = document.getElementById("rawOutput");
+      const meta = document.getElementById("rawMeta");
+      try {
+        const res = await apiRequest(path, {}, withAuth);
+        meta.textContent = `GET ${path} -> HTTP ${res.status} (${res.ms} мс)`;
+        out.textContent = JSON.stringify(res.data, null, 2);
+      } catch (err) {
+        meta.textContent = `GET ${path} -> HTTP ${err.status || "ERR"} (${err.ms || 0} мс)`;
+        out.textContent = JSON.stringify(err.data || { detail: err.detail }, null, 2);
+      }
+      await loadLogs();
+    }
+
+    async function testRateLimit() {
+      const out = document.getElementById("rawOutput");
+      const meta = document.getElementById("rawMeta");
+      meta.textContent = "Виконується серія з 32 запитів для перевірки 429 Too Many Requests...";
+      for (let i = 1; i <= 32; i++) {
+        try {
+          await apiRequest("/me", {}, true);
+        } catch (err) {
+          if (err.status === 429) {
+            meta.textContent = `Rate Limit спрацював на запиті #${i} -> HTTP 429`;
+            out.textContent = JSON.stringify(err.data, null, 2);
+            showToast(`Rate limit спрацював на запиті #${i} (HTTP 429)`, "ok");
+            await loadLogs();
+            return;
+          }
+        }
+      }
+      meta.textContent = "Серію виконано";
+    }
+
+    function toggleAutoRefresh() {
+      const btn = document.getElementById("autoRefreshBtn");
+      if (state.autoRefreshTimer) {
+        clearInterval(state.autoRefreshTimer);
+        state.autoRefreshTimer = null;
+        btn.textContent = "Автооновлення: ВИМК";
+        btn.classList.remove("warn-btn");
+        showToast("Автооновлення вимкнено", "ok");
+      } else {
+        state.autoRefreshTimer = setInterval(refreshDashboard, 30000);
+        btn.textContent = "Автооновлення: 30с";
+        btn.classList.add("warn-btn");
+        showToast("Увімкнено автооновлення кожні 30 сек", "ok");
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      loadServiceHealth();
+      const saved = localStorage.getItem("ag_api_key");
+      if (saved) {
+        document.getElementById("apiKeyInput").value = saved;
+        refreshDashboard();
+      }
+    });
+  </script>
+</body>
+</html>

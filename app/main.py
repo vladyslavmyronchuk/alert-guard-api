@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from dotenv import load_dotenv
-
+from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db, get_db_connection
 from app.security import verify_api_key, write_request_log
 from app.schemas import WatchlistCreate, WatchlistUpdate, WatchlistOut
@@ -49,7 +49,18 @@ app = FastAPI(
     version=APP_VERSION,
     lifespan=lifespan,
 )
-
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://vladyslav-myronchuk.politechlinux.webuniverseua.com",
+        "http://127.0.0.1:5001",
+        "http://localhost:5001",
+        "null",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.middleware("http")
 async def log_api_requests(request: Request, call_next):
