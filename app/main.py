@@ -1,12 +1,14 @@
 import os
 import subprocess
-from fastapi import FastAPI
-from dotenv import load_dotenv
 from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI, Request
+from dotenv import load_dotenv
 from app.database import init_db, get_db_connection
+from app.security import verify_api_key, write_request_log
 load_dotenv()
 
 APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
+PUBLIC_PATHS = {"/health", "/version", "/docs", "/openapi.json", "/redoc"}
 
 
 def get_git_commit_hash() -> str:
@@ -37,6 +39,20 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def log_api_requests(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path not in PUBLIC_PATHS:
+        owner = getattr(request.state, "api_key_owner", "unknown")
+        write_request_log(
+            owner=owner,
+            method=request.method,
+            endpoint=request.url.path,
+            status_code=response.status_code,
+        )
+    return response
+
+
 @app.get("/health", tags=["Service"])
 def health_check():
     try:
@@ -63,4 +79,12 @@ def version_info():
     return {
         "version": APP_VERSION,
         "git_commit": get_git_commit_hash(),
+    }
+
+
+@app.get("/me", tags=["Auth"])
+def get_current_key_owner(client: dict = Depends(verify_api_key)):
+    return {
+        "owner": client["owner_name"],
+        "is_active": bool(client["is_active"]),
     }
