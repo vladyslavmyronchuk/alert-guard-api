@@ -1,3 +1,10 @@
+"""
+Модуль безпеки та аудиту API:
+- перевірка заголовка X-API-Key за таблицею api_keys;
+- обмеження частоти запитів (Rate Limiting) за алгоритмом ковзного вікна;
+- запис журналу звернень до SQLite.
+"""
+
 import os
 import time
 from collections import defaultdict, deque
@@ -10,10 +17,10 @@ from app.database import get_db_connection
 RATE_LIMIT_PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "30"))
 WINDOW_SECONDS = 60
 
-# Оголошуємо заголовок X-API-Key (також автоматично додає кнопку Authorize у /docs)
+# Оголошуємо заголовок X-API-Key (також автоматично додає кнопку Authorize у Swagger /docs)
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
-# Черга часових міток запитів за останні 60 секунд для кожного ключа
+# Черга часових міток запитів за останні 60 секунд для кожного API-ключа
 _request_timestamps: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -21,6 +28,11 @@ def verify_api_key(
     request: Request,
     api_key: str | None = Security(api_key_header),
 ) -> dict:
+    """
+    FastAPI-залежність для захисту ендпоінтів.
+    Перевіряє валідність ключа у БД, зберігає його власника у request.state
+    та контролює дотримання ліміту запитів на хвилину (HTTP 429 при перевищенні).
+    """
     if not api_key:
         request.state.api_key_owner = "missing_key"
         raise HTTPException(
@@ -51,6 +63,7 @@ def verify_api_key(
     now = time.time()
     timestamps = _request_timestamps[api_key]
 
+    # Видаляємо з черги мітки запитів, старші за 60 секунд
     while timestamps and now - timestamps[0] >= WINDOW_SECONDS:
         timestamps.popleft()
 
@@ -68,6 +81,7 @@ def verify_api_key(
 def write_request_log(
     owner: str, method: str, endpoint: str, status_code: int
 ) -> None:
+    """Зберігає запис про виконаний HTTP-запит у таблицю request_logs."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(

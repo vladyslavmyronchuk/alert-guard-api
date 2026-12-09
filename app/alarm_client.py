@@ -1,3 +1,8 @@
+"""
+Клієнт для взаємодії із зовнішнім API UkraineAlarm v3.
+Забезпечує асинхронні HTTP-запити, обробку помилок шлюзу та кешування відповідей у пам'яті.
+"""
+
 import os
 import time
 from typing import Any
@@ -5,9 +10,10 @@ import httpx
 from fastapi import HTTPException, status
 
 UKRAINE_ALARM_BASE_URL = "https://api.ukrainealarm.com/api/v3"
-REGIONS_CACHE_TTL = 3600  # Довідник регіонів кешуємо на 1 годину
+REGIONS_CACHE_TTL = 3600  # Довідник регіонів і громад кешуємо на 1 годину
 SHORT_CACHE_TTL = 30      # Оперативні дані тривог кешуємо на 30 секунд
 
+# Окремий кеш для великого довідника регіонів
 _regions_cache: dict[str, Any] = {
     "data": None,
     "expires_at": 0.0,
@@ -18,6 +24,7 @@ _endpoint_cache: dict[str, dict[str, Any]] = {}
 
 
 def _get_token() -> str:
+    """Зчитує та перевіряє наявність токена UkraineAlarm у змінних середовища."""
     token = os.getenv("UKRAINE_ALARM_TOKEN", "").strip()
     if not token or token == "your_ukrainealarm_token_here":
         raise HTTPException(
@@ -30,6 +37,10 @@ def _get_token() -> str:
 async def _fetch_from_ukraine_alarm(
     path: str, params: dict[str, Any] | None = None
 ) -> Any:
+    """
+    Виконує асинхронний GET-запит до UkraineAlarm API v3 з таймаутом 8 секунд.
+    Перетворює мережеві збої та HTTP-помилки на відповідні винятки FastAPI (502 / 504).
+    """
     token = _get_token()
     url = f"{UKRAINE_ALARM_BASE_URL}{path}"
     headers = {
@@ -65,6 +76,10 @@ async def _cached_fetch(
     params: dict[str, Any] | None = None,
     ttl: int = SHORT_CACHE_TTL,
 ) -> Any:
+    """
+    Повертає актуальні дані з кешу або оновлює їх із зовнішнього API.
+    У разі тимчасової недоступності зовнішнього сервісу повертає останні збережені дані (fallback).
+    """
     now = time.time()
     cached = _endpoint_cache.get(cache_key)
 
@@ -86,6 +101,10 @@ async def _cached_fetch(
 
 
 async def get_regions(force_refresh: bool = False) -> Any:
+    """
+    Отримує довідник областей, районів і громад України.
+    Підтримує примусове оновлення кешу (force_refresh=True) та резервну видачу stale_cache.
+    """
     now = time.time()
     cached_data = _regions_cache["data"]
 
@@ -117,15 +136,15 @@ async def get_regions(force_refresh: bool = False) -> Any:
 
 
 async def get_active_alerts() -> Any:
+    """Повертає перелік усіх активних повітряних тривог по Україні (кеш 30 с)."""
     return await _cached_fetch("alerts:active", "/alerts")
 
 
 async def get_region_alert(region_id: str) -> Any:
+    """Повертає деталізований статус тривог для конкретного регіону або громади за ID."""
     return await _cached_fetch(f"alerts:region:{region_id}", f"/alerts/{region_id}")
 
 
-
-
-
 async def get_sync_status() -> Any:
+    """Повертає службовий статус синхронізації (lastActionIndex) зовнішнього шлюзу."""
     return await _cached_fetch("alerts:sync_status", "/alerts/status")

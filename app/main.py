@@ -1,3 +1,9 @@
+"""
+Головний модуль вебсервісу AlertGuard API.
+Реалізує REST API для керування об'єктами моніторингу, перевірки статусу повітряних тривог
+через UkraineAlarm API v3, автентифікацію за X-API-Key та аудит запитів.
+"""
+
 import os
 import subprocess
 from contextlib import asynccontextmanager
@@ -19,10 +25,12 @@ from app.alarm_client import (
 load_dotenv()
 
 APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
+# Шляхи, які не потребують авторизації та не засмічують журнал аудиту
 PUBLIC_PATHS = {"/health", "/version", "/docs", "/openapi.json", "/redoc"}
 
 
 def get_git_commit_hash() -> str:
+    """Отримує короткий хеш поточного коміту Git для ендпоінта /version."""
     try:
         return (
             subprocess.check_output(
@@ -38,6 +46,7 @@ def get_git_commit_hash() -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Контекст життєвого циклу застосунку: ініціалізує БД SQLite під час запуску сервера."""
     init_db()
     yield
 
@@ -48,6 +57,8 @@ app = FastAPI(
     version=APP_VERSION,
     lifespan=lifespan,
 )
+
+# Налаштування CORS для доступу з вебінтерфейсу та локальної розробки
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -61,8 +72,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 @app.middleware("http")
 async def log_api_requests(request: Request, call_next):
+    """Проміжне ПЗ (middleware) для автоматичного запису всіх захищених запитів у журнал аудиту."""
     response = await call_next(request)
     if request.url.path not in PUBLIC_PATHS:
         owner = getattr(request.state, "api_key_owner", "unknown")
@@ -79,6 +92,7 @@ async def log_api_requests(request: Request, call_next):
 
 @app.get("/health", tags=["Service"])
 def health_check():
+    """Перевіряє працездатність API, підключення до SQLite та наявність зовнішнього токена."""
     try:
         conn = get_db_connection()
         cursor = conn.cursor()
@@ -100,6 +114,7 @@ def health_check():
 
 @app.get("/version", tags=["Service"])
 def version_info():
+    """Повертає поточну версію сервісу та короткий хеш коміту з репозиторію Git."""
     return {
         "version": APP_VERSION,
         "git_commit": get_git_commit_hash(),
@@ -108,6 +123,7 @@ def version_info():
 
 @app.get("/me", tags=["Auth"])
 def get_current_key_owner(client: dict = Depends(verify_api_key)):
+    """Перевіряє валідність переданого X-API-Key та повертає інформацію про його власника."""
     return {
         "owner": client["owner_name"],
         "is_active": bool(client["is_active"]),
@@ -126,6 +142,7 @@ def create_watchlist_item(
     payload: WatchlistCreate,
     client: dict = Depends(verify_api_key),
 ):
+    """Додає новий об'єкт моніторингу до таблиці watchlist у SQLite."""
     now = datetime.now(timezone.utc).isoformat()
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -149,6 +166,7 @@ def list_watchlist_items(
     priority: Literal["low", "medium", "high"] | None = None,
     client: dict = Depends(verify_api_key),
 ):
+    """Повертає список збережених об'єктів моніторингу з опціональною фільтрацією за пріоритетом."""
     conn = get_db_connection()
     cursor = conn.cursor()
     if priority:
@@ -165,6 +183,10 @@ def list_watchlist_items(
 
 @app.get("/watchlist/status", tags=["Watchlist"])
 async def check_watchlist_alerts(client: dict = Depends(verify_api_key)):
+    """
+    Звіряє всі об'єкти з локальної БД з актуальними тривогами UkraineAlarm API v3
+    та повертає зведений статус по кожному об'єкту.
+    """
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM watchlist ORDER BY id DESC")
@@ -172,6 +194,7 @@ async def check_watchlist_alerts(client: dict = Depends(verify_api_key)):
     conn.close()
 
     active_alerts = await get_active_alerts()
+    # Індексуємо активні тривоги за regionId для швидкого пошуку O(1)
     alerts_by_region = {
         str(alert.get("regionId")): alert
         for alert in active_alerts
@@ -208,6 +231,7 @@ def get_watchlist_item(
     item_id: int,
     client: dict = Depends(verify_api_key),
 ):
+    """Повертає детальну інформацію про конкретний об'єкт моніторингу за його ID."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM watchlist WHERE id = ?", (item_id,))
@@ -227,6 +251,7 @@ def update_watchlist_item(
     payload: WatchlistUpdate,
     client: dict = Depends(verify_api_key),
 ):
+    """Повністю оновлює дані існуючого об'єкта моніторингу за його ID."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT id FROM watchlist WHERE id = ?", (item_id,))
@@ -257,6 +282,7 @@ def delete_watchlist_item(
     item_id: int,
     client: dict = Depends(verify_api_key),
 ):
+    """Видаляє об'єкт моніторингу з бази даних за його ID."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute("DELETE FROM watchlist WHERE id = ?", (item_id,))
@@ -278,11 +304,13 @@ async def fetch_regions(
     force_refresh: bool = False,
     client: dict = Depends(verify_api_key),
 ):
+    """Повертає довідник областей, районів та громад України (з кешуванням)."""
     return await get_regions(force_refresh=force_refresh)
 
 
 @app.get("/alerts/active", tags=["Alerts"])
 async def fetch_active_alerts(client: dict = Depends(verify_api_key)):
+    """Повертає загальну кількість та перелік усіх активних тривог по Україні."""
     alerts = await get_active_alerts()
     return {
         "count": len(alerts) if isinstance(alerts, list) else 0,
@@ -295,14 +323,13 @@ async def fetch_region_alert(
     region_id: str,
     client: dict = Depends(verify_api_key),
 ):
+    """Повертає стан тривоги для конкретного регіону або громади за region_id."""
     return await get_region_alert(region_id)
-
-
-
 
 
 @app.get("/alerts/sync-status", tags=["Alerts"])
 async def fetch_sync_status(client: dict = Depends(verify_api_key)):
+    """Повертає індекс останньої зміни стану тривог із сервісу UkraineAlarm."""
     return await get_sync_status()
 
 
@@ -313,6 +340,7 @@ def get_request_logs(
     limit: int = Query(default=50, ge=1, le=200),
     client: dict = Depends(verify_api_key),
 ):
+    """Повертає останні записи журналу звернень до API з таблиці request_logs."""
     conn = get_db_connection()
     cursor = conn.cursor()
     cursor.execute(
