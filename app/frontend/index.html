@@ -192,8 +192,33 @@
     .form-group label { display: block; font-size: 0.83rem; color: var(--muted); margin-bottom: 4px; }
     .form-group input, .form-group select { width: 100%; }
 
+    .dropdown-wrap { position: relative; }
+    .region-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      width: 100%;
+      max-height: 180px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--primary);
+      border-radius: 8px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+      z-index: 40;
+      display: none;
+    }
+    .region-dropdown.open { display: block; }
+    .region-dropdown .region-row {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+    .region-dropdown .region-id-badge {
+      font-size: 0.72rem;
+      padding: 1px 6px;
+    }
+
     .region-picker-list {
-      max-height: 260px;
+      max-height: 240px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 9px;
@@ -407,8 +432,11 @@
               </div>
               <div class="form-group">
                 <label>Регіон / громада (ID або пошук зі списку) *</label>
-                <input id="newRegion" list="regionsList" placeholder="Напр. 27 (Львівська область)" required />
-                <datalist id="regionsList"></datalist>
+                <div class="dropdown-wrap">
+                  <input id="newRegion" type="text" autocomplete="off" placeholder="Напр. 27 або Львівська область" required
+                    onfocus="openRegionDropdown('new')" oninput="openRegionDropdown('new')" />
+                  <div id="newRegionDropdown" class="region-dropdown"></div>
+                </div>
               </div>
               <div class="form-group">
                 <label>Пріоритет критичності</label>
@@ -552,7 +580,11 @@
         </div>
         <div class="form-group">
           <label>ID регіону *</label>
-          <input id="editRegion" list="regionsList" required />
+          <div class="dropdown-wrap">
+            <input id="editRegion" type="text" autocomplete="off" required
+              onfocus="openRegionDropdown('edit')" oninput="openRegionDropdown('edit')" />
+            <div id="editRegionDropdown" class="region-dropdown"></div>
+          </div>
         </div>
         <div class="form-group">
           <label>Пріоритет</label>
@@ -651,12 +683,49 @@
       return document.getElementById("apiKeyInput").value.trim();
     }
 
-    function syncDatalistFromCatalog() {
-      const list = document.getElementById("regionsList");
-      list.innerHTML = state.regionsCatalog
-        .map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${escapeHtml(r.parent)})</option>`)
-        .join("");
+    function openRegionDropdown(mode) {
+      const input = document.getElementById(mode === "edit" ? "editRegion" : "newRegion");
+      const drop = document.getElementById(mode === "edit" ? "editRegionDropdown" : "newRegionDropdown");
+      const otherDrop = document.getElementById(mode === "edit" ? "newRegionDropdown" : "editRegionDropdown");
+      otherDrop.classList.remove("open");
+
+      const q = input.value.trim().toLowerCase();
+      const matches = state.regionsCatalog
+        .filter(r => !q ||
+          r.id.toLowerCase().includes(q) ||
+          r.name.toLowerCase().includes(q) ||
+          r.parent.toLowerCase().includes(q))
+        .slice(0, 60);
+
+      if (!matches.length) {
+        drop.innerHTML = `<div class="empty" style="padding:10px;font-size:0.8rem;">Збігів не знайдено</div>`;
+      } else {
+        drop.innerHTML = matches.map(r => `
+          <div class="region-row" onmousedown="event.preventDefault(); applyDropdownRegion('${mode}', '${escapeHtml(r.id)}', '${escapeHtml(r.name)}')">
+            <div style="min-width:0;">
+              <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name)}</div>
+              <div style="font-size:0.7rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.parent)}</div>
+            </div>
+            <span class="region-id-badge">ID: ${escapeHtml(r.id)}</span>
+          </div>
+        `).join("");
+      }
+      drop.classList.add("open");
     }
+
+    function applyDropdownRegion(mode, id, name) {
+      const input = document.getElementById(mode === "edit" ? "editRegion" : "newRegion");
+      const drop = document.getElementById(mode === "edit" ? "editRegionDropdown" : "newRegionDropdown");
+      input.value = id;
+      drop.classList.remove("open");
+      showToast(`Обрано: ${name} (ID: ${id})`, "ok");
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".dropdown-wrap")) {
+        document.querySelectorAll(".region-dropdown").forEach(d => d.classList.remove("open"));
+      }
+    });
 
     async function apiRequest(path, options = {}, withAuth = true) {
       const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
@@ -764,7 +833,6 @@
           });
 
           state.regionsCatalog = catalog;
-          syncDatalistFromCatalog();
           renderRegionsCatalog();
 
           const srcLabel = data.source === "cache"
@@ -774,7 +842,7 @@
             `Записів: ${catalog.length} (${srcLabel}) • клікніть рядок для вибору ID`;
           if (forceRefresh) showToast("Довідник регіонів і громад оновлено", "ok");
         }
-      } catch (err) {
+      } catch {
         document.getElementById("regionsCacheLabel").textContent =
           `Базовий довідник: ${state.regionsCatalog.length} областей • клікніть рядок для вибору ID`;
         if (forceRefresh) {
@@ -814,6 +882,7 @@
       const input = document.getElementById("newRegion");
       input.value = id;
       input.focus();
+      document.getElementById("newRegionDropdown").classList.remove("open");
       showToast(`Обрано: ${name} (ID: ${id})`, "ok");
     }
 
@@ -915,6 +984,7 @@
 
     function closeEditModal() {
       document.getElementById("editModal").classList.remove("open");
+      document.getElementById("editRegionDropdown").classList.remove("open");
     }
 
     async function saveEditedItem(e) {
@@ -1109,7 +1179,6 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
-      syncDatalistFromCatalog();
       renderRegionsCatalog();
       loadServiceHealth();
       const saved = localStorage.getItem("ag_api_key");
