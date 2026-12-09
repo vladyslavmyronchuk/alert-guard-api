@@ -124,12 +124,7 @@ async def get_region_alert(region_id: str) -> Any:
     return await _cached_fetch(f"alerts:region:{region_id}", f"/alerts/{region_id}")
 
 
-async def get_region_history(region_id: str) -> Any:
-    return await _cached_fetch(
-        f"alerts:history:{region_id}",
-        "/alerts/regionHistory",
-        params={"regionId": region_id},
-    )
+
 
 
 async def get_sync_status() -> Any:

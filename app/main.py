@@ -299,12 +299,7 @@ async def fetch_region_alert(
     return await get_region_alert(region_id)
 
 
-@app.get("/alerts/history/{region_id}", tags=["Alerts"])
-async def fetch_region_history(
-    region_id: str,
-    client: dict = Depends(verify_api_key),
-):
-    return await get_region_history(region_id)
+
 
 
 @app.get("/alerts/sync-status", tags=["Alerts"])

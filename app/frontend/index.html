@@ -166,7 +166,7 @@
 
     .split-grid {
       display: grid;
-      grid-template-columns: 380px 1fr;
+      grid-template-columns: 400px 1fr;
       gap: 18px;
       align-items: start;
     }
@@ -191,6 +191,38 @@
     .form-group { margin-bottom: 12px; }
     .form-group label { display: block; font-size: 0.83rem; color: var(--muted); margin-bottom: 4px; }
     .form-group input, .form-group select { width: 100%; }
+
+    .region-picker-list {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--bg);
+      margin-top: 8px;
+    }
+    .region-row {
+      padding: 7px 11px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 0.83rem;
+      transition: background 0.12s;
+    }
+    .region-row:last-child { border-bottom: none; }
+    .region-row:hover { background: var(--surface-2); }
+    .region-id-badge {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: #93c5fd;
+      padding: 1px 7px;
+      border-radius: 5px;
+      font-size: 0.78rem;
+      flex-shrink: 0;
+    }
 
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     .toolbar input { flex: 1; min-width: 180px; }
@@ -338,7 +370,7 @@
       <div id="kpiAlertCard" class="kpi-card">
         <div class="kpi-label">Об'єкти в зоні тривоги</div>
         <div id="kpiObjAlerts" class="kpi-val">—</div>
-        <div class="kpi-sub">>Звірка статусу об'єктів</div>
+        <div class="kpi-sub">Звірка статусу об'єктів</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Активні тривоги в Україні</div>
@@ -346,7 +378,7 @@
         <div class="kpi-sub">Регіонів та громад зараз</div>
       </div>
       <div class="kpi-card">
-        <div>Статус зовнішнього шлюзу</div>
+        <div class="kpi-label">Статус зовнішнього шлюзу</div>
         <div id="kpiSyncIndex" class="kpi-val">—</div>
         <div id="kpiRegionsMeta" class="kpi-sub">GET /alerts/sync-status</div>
       </div>
@@ -355,48 +387,60 @@
     <!-- Tabs -->
     <div class="tabs">
       <button class="tab-btn active" data-tab="tab-watchlist" onclick="switchTab('tab-watchlist', this)">1. Об'єкти моніторингу (CRUD)</button>
-      <button class="tab-btn" data-tab="tab-inspector" onclick="switchTab('tab-inspector', this)">2. Інспектор регіону та історія</button>
-      <button class="tab-btn" data-tab="tab-ukraine" onclick="switchTab('tab-ukraine', this)">3. Всі тривоги України</button>
-      <button class="tab-btn" data-tab="tab-audit" onclick="switchTab('tab-audit', this)">4. Аудит логів та API-консоль</button>
+      <button class="tab-btn" data-tab="tab-ukraine" onclick="switchTab('tab-ukraine', this)">2. Всі тривоги України</button>
+      <button class="tab-btn" data-tab="tab-audit" onclick="switchTab('tab-audit', this)">3. Аудит логів та API-консоль</button>
     </div>
 
     <!-- TAB 1: WATCHLIST -->
     <div id="tab-watchlist" class="tab-pane active">
       <div class="split-grid">
-        <div class="card">
-          <div class="card-head">
-            <h2>Додати новий об'єкт</h2>
-            <span class="pill">POST /watchlist</span>
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h2>Додати новий об'єкт</h2>
+              <span class="pill">POST /watchlist</span>
+            </div>
+            <form onsubmit="createWatchlistItem(event)">
+              <div class="form-group">
+                <label>Назва об'єкта *</label>
+                <input id="newName" type="text" placeholder="Напр. Львів — ЦОД №1" required minlength="2" maxlength="100" />
+              </div>
+              <div class="form-group">
+                <label>Регіон / громада (ID або пошук зі списку) *</label>
+                <input id="newRegion" list="regionsList" placeholder="Напр. 27 (Львівська область)" required />
+                <datalist id="regionsList"></datalist>
+              </div>
+              <div class="form-group">
+                <label>Пріоритет критичності</label>
+                <select id="newPriority">
+                  <option value="high">High — Високий</option>
+                  <option value="medium" selected>Medium — Середній</option>
+                  <option value="low">Low — Низький</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Примітка</label>
+                <input id="newNote" type="text" placeholder="Відповідальний, резервне живлення..." maxlength="300" />
+              </div>
+              <button type="submit" style="width:100%;justify-content:center;">Зберегти в моніторинг</button>
+            </form>
           </div>
-          <form onsubmit="createWatchlistItem(event)">
-            <div class="form-group">
-              <label>Назва об'єкта *</label>
-              <input id="newName" type="text" placeholder="Напр. Львів — ЦОД №1" required minlength="2" maxlength="100" />
-            </div>
-            <div class="form-group">
-              <label>Регіон / громада (ID або пошук зі списку) *</label>
-              <input id="newRegion" list="regionsList" placeholder="Напр. 27 (Львівська область)" required />
-              <datalist id="regionsList"></datalist>
-            </div>
-            <div class="form-group">
-              <label>Пріоритет критичності</label>
-              <select id="newPriority">
-                <option value="high">High — Високий</option>
-                <option value="medium" selected>Medium — Середній</option>
-                <option value="low">Low — Низький</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Примітка</label>
-              <input id="newNote" type="text" placeholder="Відповідальний, резервне живлення..." maxlength="300" />
-            </div>
-            <button type="submit" style="width:100%;justify-content:center;">Зберегти в моніторинг</button>
-          </form>
 
-          <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <span id="regionsCacheLabel" style="font-size:0.8rem;color:var(--muted);">Довідник регіонів: не завантажено</span>
-            <button class="sec sm" onclick="loadRegions(true)">Оновити кеш</button>
+          <div class="card">
+            <div class="card-head">
+              <h2>Довідник регіонів і громад</h2>
+              <span class="pill">GET /regions</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="regionSearchInput" type="text" placeholder="Пошук за назвою або ID (напр. Львів, 27)..." oninput="renderRegionsCatalog()" style="flex:1;min-width:0;" />
+              <button class="sec sm" onclick="loadRegions(true)">Оновити</button>
+            </div>
+            <div id="regionsCacheLabel" style="font-size:0.78rem;color:var(--muted);margin-top:6px;">
+              Клікніть по рядку, щоб підставити ID у форму вище
+            </div>
+            <div id="regionsCatalogList" class="region-picker-list">
+              <div class="empty">Підключіть X-API-Key для завантаження довідника</div>
+            </div>
           </div>
         </div>
 
@@ -421,73 +465,7 @@
       </div>
     </div>
 
-    <!-- TAB 2: REGION INSPECTOR & HISTORY -->
-    <div id="tab-inspector" class="tab-pane">
-      <div class="card">
-        <div class="card-head">
-          <h2>Перевірка конкретного регіону та історії тривог</h2>
-          <span class="pill">Моніторинг регіону</span>
-        </div>
-        <div class="toolbar">
-          <select id="regionSelect" onchange="if(this.value){ document.getElementById('inspectRegionInput').value = this.value; inspectRegion(); }" style="max-width:260px;">
-            <option value="">— Оберіть область зі списку —</option>
-            <option value="31">м. Київ (31)</option>
-            <option value="14">Київська область (14)</option>
-            <option value="27">Львівська область (27)</option>
-            <option value="22">Харківська область (22)</option>
-            <option value="18">Одеська область (18)</option>
-            <option value="9">Дніпропетровська область (9)</option>
-            <option value="4">Вінницька область (4)</option>
-            <option value="8">Волинська область (8)</option>
-            <option value="28">Донецька область (28)</option>
-            <option value="10">Житомирська область (10)</option>
-            <option value="11">Закарпатська область (11)</option>
-            <option value="12">Запорізька область (12)</option>
-            <option value="13">Івано-Франківська область (13)</option>
-            <option value="15">Кіровоградська область (15)</option>
-            <option value="16">Луганська область (16)</option>
-            <option value="17">Миколаївська область (17)</option>
-            <option value="19">Полтавська область (19)</option>
-            <option value="5">Рівненська область (5)</option>
-            <option value="20">Сумська область (20)</option>
-            <option value="21">Тернопільська область (21)</option>
-            <option value="23">Херсонська область (23)</option>
-            <option value="3">Хмельницька область (3)</option>
-            <option value="24">Черкаська область (24)</option>
-            <option value="26">Чернівецька область (26)</option>
-            <option value="25">Чернігівська область (25)</option>
-            <option value="9999">АР Крим (9999)</option>
-          </select>
-
-          <input id="inspectRegionInput" list="regionsList" placeholder="Або введіть ID (напр. 27)" style="max-width:210px;" />
-          <button onclick="inspectRegion()">Перевірити регіон</button>
-        </div>
-
-        <div id="regionLiveResult" style="margin-bottom:18px;">
-          <div class="empty">Оберіть область зі списку або введіть її ID, щоб отримати поточний стан</div>
-        </div>
-
-        <div id="regionHistoryWrap" style="display:none;">
-          <h3 style="font-size:0.98rem;margin-bottom:10px;">Історія останніх тривог регіону</h3>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Тип загрози</th>
-                  <th>Початок</th>
-                  <th>Відбій</th>
-                  <th>Тривалість</th>
-                </tr>
-              </thead>
-              <tbody id="historyTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- TAB 3: ALL UKRAINE ACTIVE ALERTS -->
+    <!-- TAB 2: ALL UKRAINE ACTIVE ALERTS -->
     <div id="tab-ukraine" class="tab-pane">
       <div class="card">
         <div class="card-head">
@@ -506,7 +484,7 @@
       </div>
     </div>
 
-    <!-- TAB 4: AUDIT LOGS & API PLAYGROUND -->
+    <!-- TAB 3: AUDIT LOGS & API PLAYGROUND -->
     <div id="tab-audit" class="tab-pane">
       <div class="split-grid" style="grid-template-columns: 1fr 440px;">
         <div class="card">
@@ -614,6 +592,7 @@
     let state = {
       watchlistItems: [],
       ukraineAlerts: [],
+      regionsCatalog: [],
       logs: [],
       autoRefreshTimer: null
     };
@@ -722,21 +701,77 @@
         const list = document.getElementById("regionsList");
         const states = Array.isArray(data.regions) ? data.regions : (data.regions?.states || []);
         const options = [];
+        const catalog = [];
 
         states.forEach(st => {
           options.push(`<option value="${escapeHtml(st.regionId)}">${escapeHtml(st.regionName)} (Область)</option>`);
+          catalog.push({
+            id: String(st.regionId),
+            name: String(st.regionName || ""),
+            parent: "Область / Регіон"
+          });
           if (Array.isArray(st.regionChildIds)) {
             st.regionChildIds.forEach(ch => {
               options.push(`<option value="${escapeHtml(ch.regionId)}">${escapeHtml(ch.regionName)} — ${escapeHtml(st.regionName)}</option>`);
+              catalog.push({
+                id: String(ch.regionId),
+                name: String(ch.regionName || ""),
+                parent: String(st.regionName || "")
+              });
             });
           }
         });
 
+        state.regionsCatalog = catalog;
         list.innerHTML = options.join("");
+        renderRegionsCatalog();
+
+        const srcLabel = data.source === "cache"
+          ? "з кешу (1 год)"
+          : (data.source === "stale_cache" ? "резервний кеш" : "оновлено з API");
         document.getElementById("regionsCacheLabel").textContent =
-          `Довідник (${options.length}): ${data.source === "cache" ? "з кешу (1 год)" : "оновлено з API"}`;
-        if (forceRefresh) showToast("Довідник регіонів примусово оновлено", "ok");
+          `Записів: ${catalog.length} (${srcLabel}) • клікніть рядок для вибору ID`;
+        if (forceRefresh) showToast("Довідник регіонів оновлено", "ok");
       } catch {}
+    }
+
+    function renderRegionsCatalog() {
+      const box = document.getElementById("regionsCatalogList");
+      const q = (document.getElementById("regionSearchInput")?.value || "").trim().toLowerCase();
+
+      if (!state.regionsCatalog.length) {
+        box.innerHTML = `<div class="empty">Довідник регіонів порожній або ще не завантажений</div>`;
+        return;
+      }
+
+      const matches = state.regionsCatalog
+        .filter(r => !q ||
+          r.id.toLowerCase().includes(q) ||
+          r.name.toLowerCase().includes(q) ||
+          r.parent.toLowerCase().includes(q))
+        .slice(0, 80);
+
+      if (!matches.length) {
+        box.innerHTML = `<div class="empty">Нічого не знайдено за запитом «${escapeHtml(q)}»</div>`;
+        return;
+      }
+
+      box.innerHTML = matches.map(r => `
+        <div class="region-row" onclick="selectRegionId('${escapeHtml(r.id)}', '${escapeHtml(r.name)}')">
+          <div style="min-width:0;">
+            <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name)}</div>
+            <div style="font-size:0.74rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.parent)}</div>
+          </div>
+          <span class="region-id-badge">ID: ${escapeHtml(r.id)}</span>
+        </div>
+      `).join("");
+    }
+
+    function selectRegionId(id, name) {
+      const input = document.getElementById("newRegion");
+      input.value = id;
+      input.focus();
+      showToast(`Обрано ${name} (ID: ${id})`, "ok");
     }
 
     async function loadWatchlistStatus() {
@@ -794,7 +829,6 @@
             <span class="state-badge ${item.alert_active ? "alarm" : "clear"}">
               ${item.alert_active ? "ТРИВОГА" : "СПОКІЙНО"}
             </span>
-            <button class="sec sm" onclick="quickInspect('${escapeHtml(item.region_id)}', true)">Історія</button>
             <button class="warn-btn sm" onclick="openEditModal(${item.id})">Редагувати</button>
             <button class="danger-btn sm" onclick="deleteWatchlistItem(${item.id})">Видалити</button>
           </div>
@@ -934,84 +968,6 @@
         await loadWatchlistStatus();
       } catch (err) {
         showToast(err.detail, "err");
-      }
-    }
-
-    function quickInspect(regionId, switchTabFlag = false) {
-      document.getElementById("inspectRegionInput").value = regionId;
-      if (switchTabFlag) {
-        const btn = document.querySelector('[data-tab="tab-inspector"]');
-        switchTab("tab-inspector", btn);
-      }
-      inspectRegion();
-    }
-
-    async function inspectRegion() {
-      const regionId = document.getElementById("inspectRegionInput").value.trim();
-      if (!regionId) return showToast("Введіть ID регіону", "err");
-
-      const liveBox = document.getElementById("regionLiveResult");
-      const histWrap = document.getElementById("regionHistoryWrap");
-      liveBox.innerHTML = `<div class="empty">Завантаження даних для region_id=${escapeHtml(regionId)}...</div>`;
-
-      try {
-        const { data: regData } = await apiRequest(`/alerts/region/${encodeURIComponent(regionId)}`);
-        const item = Array.isArray(regData) ? regData[0] : regData;
-        const activeList = item?.activeAlerts || [];
-        const isAlarm = activeList.length > 0;
-
-        liveBox.innerHTML = `
-          <div class="obj-card ${isAlarm ? "danger-state" : ""}">
-            <div>
-              <div class="obj-title">${escapeHtml(item?.regionName || `Регіон ID ${regionId}`)}</div>
-              <div class="obj-meta">
-                Останнє оновлення: ${escapeHtml((item?.lastUpdate || "—").replace("T", " ").slice(0, 19))}
-                ${isAlarm ? ` • Загрози: ${activeList.map(x => ALERT_TYPE_LABELS[x.type] || x.type).join(", ")}` : ""}
-              </div>
-            </div>
-            <span class="state-badge ${isAlarm ? "alarm" : "clear"}">${isAlarm ? "ТРИВОГА АКТИВНА" : "ТРИВОГИ НЕМАЄ"}</span>
-          </div>
-        `;
-
-        const tbody = document.getElementById("historyTableBody");
-        try {
-          const { data: histData } = await apiRequest(`/alerts/history/${encodeURIComponent(regionId)}`);
-          let alarms = [];
-          if (Array.isArray(histData) && histData[0]?.alarms) alarms = histData[0].alarms;
-          else if (histData?.alarms) alarms = histData.alarms;
-          else if (Array.isArray(histData)) alarms = histData;
-
-          if (!alarms.length) {
-            tbody.innerHTML = `<tr><td colspan="5" class="empty">Історія тривог порожня</td></tr>`;
-          } else {
-            tbody.innerHTML = alarms.slice(0, 25).map((a, idx) => {
-              const start = a.startDate ? new Date(a.startDate) : null;
-              const end = a.endDate ? new Date(a.endDate) : null;
-              let dur = "Триває";
-              if (start && end && !isNaN(start) && !isNaN(end)) {
-                const mins = Math.max(1, Math.round((end - start) / 60000));
-                dur = mins >= 60 ? `${Math.floor(mins / 60)} год ${mins % 60} хв` : `${mins} хв`;
-              }
-              return `
-                <tr>
-                  <td>${idx + 1}</td>
-                  <td><b>${escapeHtml(ALERT_TYPE_LABELS[a.alertType] || a.alertType || "Повітряна тривога")}</b></td>
-                  <td>${escapeHtml((a.startDate || "—").replace("T", " ").slice(0, 19))}</td>
-                  <td>${escapeHtml((a.endDate || "Активна").replace("T", " ").slice(0, 19))}</td>
-                  <td>${dur}</td>
-                </tr>
-              `;
-            }).join("");
-          }
-        } catch (histErr) {
-          tbody.innerHTML = `<tr><td colspan="5" class="empty">Історія регіону тимчасово обмежена зовнішнім API (${histErr.status || "502"})</td></tr>`;
-        }
-
-        histWrap.style.display = "block";
-        await loadLogs();
-      } catch (err) {
-        liveBox.innerHTML = `<div class="empty">Помилка (${err.status || ""}): ${escapeHtml(err.detail)}</div>`;
-        histWrap.style.display = "none";
       }
     }
 
