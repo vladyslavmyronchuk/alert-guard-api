@@ -193,7 +193,7 @@
     .form-group input, .form-group select { width: 100%; }
 
     .region-picker-list {
-      max-height: 220px;
+      max-height: 260px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 9px;
@@ -218,9 +218,10 @@
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: #93c5fd;
-      padding: 1px 7px;
+      padding: 2px 8px;
       border-radius: 5px;
       font-size: 0.78rem;
+      font-weight: 700;
       flex-shrink: 0;
     }
 
@@ -344,8 +345,8 @@
         </div>
       </div>
       <div class="status-strip">
-        <span id="healthBadge" class="pill"><span class="dot"></span>GET /health...</span>
-        <span id="versionBadge" class="pill">GET /version...</span>
+        <span id="healthBadge" class="pill"><span class="dot"></span>Перевірка API...</span>
+        <span id="versionBadge" class="pill">Версія...</span>
         <a id="swaggerLink" href="http://127.0.0.1:5001/docs" target="_blank" class="pill" style="text-decoration:none;color:#93c5fd;">Swagger /docs ↗</a>
       </div>
     </header>
@@ -380,7 +381,7 @@
       <div class="kpi-card">
         <div class="kpi-label">Статус зовнішнього шлюзу</div>
         <div id="kpiSyncIndex" class="kpi-val">—</div>
-        <div id="kpiRegionsMeta" class="kpi-sub">GET /alerts/sync-status</div>
+        <div id="kpiRegionsMeta" class="kpi-sub">Синхронізація UkraineAlarm</div>
       </div>
     </div>
 
@@ -398,7 +399,6 @@
           <div class="card">
             <div class="card-head">
               <h2>Додати новий об'єкт</h2>
-              <span class="pill">POST /watchlist</span>
             </div>
             <form onsubmit="createWatchlistItem(event)">
               <div class="form-group">
@@ -429,7 +429,6 @@
           <div class="card">
             <div class="card-head">
               <h2>Довідник регіонів і громад</h2>
-              <span class="pill">GET /regions</span>
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
               <input id="regionSearchInput" type="text" placeholder="Пошук за назвою або ID (напр. Львів, 27)..." oninput="renderRegionsCatalog()" style="flex:1;min-width:0;" />
@@ -438,16 +437,13 @@
             <div id="regionsCacheLabel" style="font-size:0.78rem;color:var(--muted);margin-top:6px;">
               Клікніть по рядку, щоб підставити ID у форму вище
             </div>
-            <div id="regionsCatalogList" class="region-picker-list">
-              <div class="empty">Підключіть X-API-Key для завантаження довідника</div>
-            </div>
+            <div id="regionsCatalogList" class="region-picker-list"></div>
           </div>
         </div>
 
         <div class="card">
           <div class="card-head">
             <h2>Статус об'єктів під наглядом</h2>
-            <span class="pill">GET /watchlist/status</span>
           </div>
           <div class="toolbar">
             <input id="watchSearch" type="text" placeholder="Пошук за назвою, приміткою або ID..." oninput="renderWatchlist()" />
@@ -542,12 +538,11 @@
     </div>
   </div>
 
-  <!-- Edit Modal (PUT /watchlist/{id}) -->
+  <!-- Edit Modal -->
   <div id="editModal" class="modal-backdrop">
     <div class="modal">
       <div class="card-head">
         <h2>Редагувати об'єкт</h2>
-        <span id="editModalBadge" class="pill">PUT /watchlist/1</span>
       </div>
       <form onsubmit="saveEditedItem(event)">
         <input id="editId" type="hidden" />
@@ -589,10 +584,39 @@
 
     document.getElementById("swaggerLink").href = `${API_BASE}/docs`;
 
+    const BASE_REGIONS = [
+      { id: "31", name: "м. Київ", parent: "Місто зі спеціальним статусом" },
+      { id: "14", name: "Київська область", parent: "Область" },
+      { id: "27", name: "Львівська область", parent: "Область" },
+      { id: "22", name: "Харківська область", parent: "Область" },
+      { id: "18", name: "Одеська область", parent: "Область" },
+      { id: "9", name: "Дніпропетровська область", parent: "Область" },
+      { id: "4", name: "Вінницька область", parent: "Область" },
+      { id: "8", name: "Волинська область", parent: "Область" },
+      { id: "28", name: "Донецька область", parent: "Область" },
+      { id: "10", name: "Житомирська область", parent: "Область" },
+      { id: "11", name: "Закарпатська область", parent: "Область" },
+      { id: "12", name: "Запорізька область", parent: "Область" },
+      { id: "13", name: "Івано-Франківська область", parent: "Область" },
+      { id: "15", name: "Кіровоградська область", parent: "Область" },
+      { id: "16", name: "Луганська область", parent: "Область" },
+      { id: "17", name: "Миколаївська область", parent: "Область" },
+      { id: "19", name: "Полтавська область", parent: "Область" },
+      { id: "5", name: "Рівненська область", parent: "Область" },
+      { id: "20", name: "Сумська область", parent: "Область" },
+      { id: "21", name: "Тернопільська область", parent: "Область" },
+      { id: "23", name: "Херсонська область", parent: "Область" },
+      { id: "3", name: "Хмельницька область", parent: "Область" },
+      { id: "24", name: "Черкаська область", parent: "Область" },
+      { id: "26", name: "Чернівецька область", parent: "Область" },
+      { id: "25", name: "Чернігівська область", parent: "Область" },
+      { id: "9999", name: "АР Крим", parent: "Автономна Республіка" }
+    ];
+
     let state = {
       watchlistItems: [],
       ukraineAlerts: [],
-      regionsCatalog: [],
+      regionsCatalog: [...BASE_REGIONS],
       logs: [],
       autoRefreshTimer: null
     };
@@ -625,6 +649,13 @@
 
     function getApiKey() {
       return document.getElementById("apiKeyInput").value.trim();
+    }
+
+    function syncDatalistFromCatalog() {
+      const list = document.getElementById("regionsList");
+      list.innerHTML = state.regionsCatalog
+        .map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)} (${escapeHtml(r.parent)})</option>`)
+        .join("");
     }
 
     async function apiRequest(path, options = {}, withAuth = true) {
@@ -698,58 +729,70 @@
     async function loadRegions(forceRefresh = false) {
       try {
         const { data } = await apiRequest(`/regions?force_refresh=${forceRefresh}`);
-        const list = document.getElementById("regionsList");
-        const states = Array.isArray(data.regions) ? data.regions : (data.regions?.states || []);
-        const options = [];
-        const catalog = [];
+        const raw = data.regions;
+        const states = Array.isArray(raw)
+          ? raw
+          : (Array.isArray(raw?.states) ? raw.states : (Array.isArray(data.states) ? data.states : []));
 
-        states.forEach(st => {
-          options.push(`<option value="${escapeHtml(st.regionId)}">${escapeHtml(st.regionName)} (Область)</option>`);
-          catalog.push({
-            id: String(st.regionId),
-            name: String(st.regionName || ""),
-            parent: "Область / Регіон"
-          });
-          if (Array.isArray(st.regionChildIds)) {
-            st.regionChildIds.forEach(ch => {
-              options.push(`<option value="${escapeHtml(ch.regionId)}">${escapeHtml(ch.regionName)} — ${escapeHtml(st.regionName)}</option>`);
+        if (states.length > 0) {
+          const seen = new Set();
+          const catalog = [];
+
+          states.forEach(st => {
+            const stId = String(st.regionId);
+            if (!seen.has(stId)) {
+              seen.add(stId);
               catalog.push({
-                id: String(ch.regionId),
-                name: String(ch.regionName || ""),
-                parent: String(st.regionName || "")
+                id: stId,
+                name: String(st.regionName || ""),
+                parent: "Область / Регіон"
               });
-            });
-          }
-        });
+            }
+            if (Array.isArray(st.regionChildIds)) {
+              st.regionChildIds.forEach(ch => {
+                const chId = String(ch.regionId);
+                if (!seen.has(chId)) {
+                  seen.add(chId);
+                  catalog.push({
+                    id: chId,
+                    name: String(ch.regionName || ""),
+                    parent: String(st.regionName || "")
+                  });
+                }
+              });
+            }
+          });
 
-        state.regionsCatalog = catalog;
-        list.innerHTML = options.join("");
-        renderRegionsCatalog();
+          state.regionsCatalog = catalog;
+          syncDatalistFromCatalog();
+          renderRegionsCatalog();
 
-        const srcLabel = data.source === "cache"
-          ? "з кешу (1 год)"
-          : (data.source === "stale_cache" ? "резервний кеш" : "оновлено з API");
+          const srcLabel = data.source === "cache"
+            ? "з кешу (1 год)"
+            : (data.source === "stale_cache" ? "резервний кеш" : "оновлено з API");
+          document.getElementById("regionsCacheLabel").textContent =
+            `Записів: ${catalog.length} (${srcLabel}) • клікніть рядок для вибору ID`;
+          if (forceRefresh) showToast("Довідник регіонів і громад оновлено", "ok");
+        }
+      } catch (err) {
         document.getElementById("regionsCacheLabel").textContent =
-          `Записів: ${catalog.length} (${srcLabel}) • клікніть рядок для вибору ID`;
-        if (forceRefresh) showToast("Довідник регіонів оновлено", "ok");
-      } catch {}
+          `Базовий довідник: ${state.regionsCatalog.length} областей • клікніть рядок для вибору ID`;
+        if (forceRefresh) {
+          showToast("Зовнішній довідник тимчасово недоступний — відображено базові 26 регіонів", "err");
+        }
+      }
     }
 
     function renderRegionsCatalog() {
       const box = document.getElementById("regionsCatalogList");
       const q = (document.getElementById("regionSearchInput")?.value || "").trim().toLowerCase();
 
-      if (!state.regionsCatalog.length) {
-        box.innerHTML = `<div class="empty">Довідник регіонів порожній або ще не завантажений</div>`;
-        return;
-      }
-
       const matches = state.regionsCatalog
         .filter(r => !q ||
           r.id.toLowerCase().includes(q) ||
           r.name.toLowerCase().includes(q) ||
           r.parent.toLowerCase().includes(q))
-        .slice(0, 80);
+        .slice(0, 120);
 
       if (!matches.length) {
         box.innerHTML = `<div class="empty">Нічого не знайдено за запитом «${escapeHtml(q)}»</div>`;
@@ -771,7 +814,7 @@
       const input = document.getElementById("newRegion");
       input.value = id;
       input.focus();
-      showToast(`Обрано ${name} (ID: ${id})`, "ok");
+      showToast(`Обрано: ${name} (ID: ${id})`, "ok");
     }
 
     async function loadWatchlistStatus() {
@@ -864,7 +907,6 @@
         document.getElementById("editRegion").value = data.region_id;
         document.getElementById("editPriority").value = data.priority;
         document.getElementById("editNote").value = data.note || "";
-        document.getElementById("editModalBadge").textContent = `PUT /watchlist/${id}`;
         document.getElementById("editModal").classList.add("open");
       } catch (err) {
         showToast(err.detail, "err");
@@ -1067,6 +1109,8 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      syncDatalistFromCatalog();
+      renderRegionsCatalog();
       loadServiceHealth();
       const saved = localStorage.getItem("ag_api_key");
       if (saved) {
