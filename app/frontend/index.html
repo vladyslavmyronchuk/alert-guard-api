@@ -429,17 +429,42 @@
           <span class="pill">GET /alerts/region/{id} • /alerts/history/{id}</span>
         </div>
         <div class="toolbar">
-          <input id="inspectRegionInput" list="regionsList" placeholder="Введіть region_id (напр. 27 або 31)" style="max-width:300px;" />
+          <select id="regionSelect" onchange="if(this.value){ document.getElementById('inspectRegionInput').value = this.value; inspectRegion(); }" style="max-width:260px;">
+            <option value="">— Оберіть область зі списку —</option>
+            <option value="31">м. Київ (31)</option>
+            <option value="14">Київська область (14)</option>
+            <option value="27">Львівська область (27)</option>
+            <option value="22">Харківська область (22)</option>
+            <option value="18">Одеська область (18)</option>
+            <option value="9">Дніпропетровська область (9)</option>
+            <option value="4">Вінницька область (4)</option>
+            <option value="8">Волинська область (8)</option>
+            <option value="28">Донецька область (28)</option>
+            <option value="10">Житомирська область (10)</option>
+            <option value="11">Закарпатська область (11)</option>
+            <option value="12">Запорізька область (12)</option>
+            <option value="13">Івано-Франківська область (13)</option>
+            <option value="15">Кіровоградська область (15)</option>
+            <option value="16">Луганська область (16)</option>
+            <option value="17">Миколаївська область (17)</option>
+            <option value="19">Полтавська область (19)</option>
+            <option value="5">Рівненська область (5)</option>
+            <option value="20">Сумська область (20)</option>
+            <option value="21">Тернопільська область (21)</option>
+            <option value="23">Херсонська область (23)</option>
+            <option value="3">Хмельницька область (3)</option>
+            <option value="24">Черкаська область (24)</option>
+            <option value="26">Чернівецька область (26)</option>
+            <option value="25">Чернігівська область (25)</option>
+            <option value="9999">АР Крим (9999)</option>
+          </select>
+
+          <input id="inspectRegionInput" list="regionsList" placeholder="Або введіть ID (напр. 27)" style="max-width:210px;" />
           <button onclick="inspectRegion()">Перевірити регіон</button>
-          <button class="sec sm" onclick="quickInspect('27')">Львівська (27)</button>
-          <button class="sec sm" onclick="quickInspect('31')">м. Київ (31)</button>
-          <button class="sec sm" onclick="quickInspect('22')">Харківська (22)</button>
-          <button class="sec sm" onclick="quickInspect('18')">Одеська (18)</button>
-          <button class="sec sm" onclick="quickInspect('9')">Дніпропетровська (9)</button>
         </div>
 
         <div id="regionLiveResult" style="margin-bottom:18px;">
-          <div class="empty">Оберіть регіон або введіть його ID, щоб отримати поточний стан та останні 25 тривог</div>
+          <div class="empty">Оберіть область зі списку або введіть її ID, щоб отримати поточний стан</div>
         </div>
 
         <div id="regionHistoryWrap" style="display:none;">
@@ -948,35 +973,40 @@
           </div>
         `;
 
-        const { data: histData } = await apiRequest(`/alerts/history/${encodeURIComponent(regionId)}`);
-        let alarms = [];
-        if (Array.isArray(histData) && histData[0]?.alarms) alarms = histData[0].alarms;
-        else if (histData?.alarms) alarms = histData.alarms;
-        else if (Array.isArray(histData)) alarms = histData;
-
         const tbody = document.getElementById("historyTableBody");
-        if (!alarms.length) {
-          tbody.innerHTML = `<tr><td colspan="5" class="empty">Історія тривог порожня</td></tr>`;
-        } else {
-          tbody.innerHTML = alarms.slice(0, 25).map((a, idx) => {
-            const start = a.startDate ? new Date(a.startDate) : null;
-            const end = a.endDate ? new Date(a.endDate) : null;
-            let dur = "Триває";
-            if (start && end && !isNaN(start) && !isNaN(end)) {
-              const mins = Math.max(1, Math.round((end - start) / 60000));
-              dur = mins >= 60 ? `${Math.floor(mins / 60)} год ${mins % 60} хв` : `${mins} хв`;
-            }
-            return `
-              <tr>
-                <td>${idx + 1}</td>
-                <td><b>${escapeHtml(ALERT_TYPE_LABELS[a.alertType] || a.alertType || "Повітряна тривога")}</b></td>
-                <td>${escapeHtml((a.startDate || "—").replace("T", " ").slice(0, 19))}</td>
-                <td>${escapeHtml((a.endDate || "Активна").replace("T", " ").slice(0, 19))}</td>
-                <td>${dur}</td>
-              </tr>
-            `;
-          }).join("");
+        try {
+          const { data: histData } = await apiRequest(`/alerts/history/${encodeURIComponent(regionId)}`);
+          let alarms = [];
+          if (Array.isArray(histData) && histData[0]?.alarms) alarms = histData[0].alarms;
+          else if (histData?.alarms) alarms = histData.alarms;
+          else if (Array.isArray(histData)) alarms = histData;
+
+          if (!alarms.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="empty">Історія тривог порожня</td></tr>`;
+          } else {
+            tbody.innerHTML = alarms.slice(0, 25).map((a, idx) => {
+              const start = a.startDate ? new Date(a.startDate) : null;
+              const end = a.endDate ? new Date(a.endDate) : null;
+              let dur = "Триває";
+              if (start && end && !isNaN(start) && !isNaN(end)) {
+                const mins = Math.max(1, Math.round((end - start) / 60000));
+                dur = mins >= 60 ? `${Math.floor(mins / 60)} год ${mins % 60} хв` : `${mins} хв`;
+              }
+              return `
+                <tr>
+                  <td>${idx + 1}</td>
+                  <td><b>${escapeHtml(ALERT_TYPE_LABELS[a.alertType] || a.alertType || "Повітряна тривога")}</b></td>
+                  <td>${escapeHtml((a.startDate || "—").replace("T", " ").slice(0, 19))}</td>
+                  <td>${escapeHtml((a.endDate || "Активна").replace("T", " ").slice(0, 19))}</td>
+                  <td>${dur}</td>
+                </tr>
+              `;
+            }).join("");
+          }
+        } catch (histErr) {
+          tbody.innerHTML = `<tr><td colspan="5" class="empty">Історія регіону тимчасово обмежена зовнішнім API (${histErr.status || "502"})</td></tr>`;
         }
+
         histWrap.style.display = "block";
         await loadLogs();
       } catch (err) {
