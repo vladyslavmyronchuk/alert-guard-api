@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 
 UKRAINE_ALARM_BASE_URL = "https://api.ukrainealarm.com/api/v3"
 REGIONS_CACHE_TTL = 3600  # Довідник регіонів кешуємо на 1 годину
-SHORT_CACHE_TTL = 15      # Оперативні дані тривог кешуємо на 15 секунд
+SHORT_CACHE_TTL = 30      # Оперативні дані тривог кешуємо на 30 секунд
 
 _regions_cache: dict[str, Any] = {
     "data": None,
@@ -87,23 +87,33 @@ async def _cached_fetch(
 
 async def get_regions(force_refresh: bool = False) -> Any:
     now = time.time()
+    cached_data = _regions_cache["data"]
+
     if (
         not force_refresh
-        and _regions_cache["data"] is not None
+        and cached_data is not None
         and now < _regions_cache["expires_at"]
     ):
         return {
             "source": "cache",
-            "regions": _regions_cache["data"],
+            "regions": cached_data,
         }
 
-    data = await _fetch_from_ukraine_alarm("/regions")
-    _regions_cache["data"] = data
-    _regions_cache["expires_at"] = now + REGIONS_CACHE_TTL
-    return {
-        "source": "ukrainealarm_api",
-        "regions": data,
-    }
+    try:
+        data = await _fetch_from_ukraine_alarm("/regions")
+        _regions_cache["data"] = data
+        _regions_cache["expires_at"] = now + REGIONS_CACHE_TTL
+        return {
+            "source": "ukrainealarm_api",
+            "regions": data,
+        }
+    except HTTPException:
+        if cached_data is not None:
+            return {
+                "source": "stale_cache",
+                "regions": cached_data,
+            }
+        raise
 
 
 async def get_active_alerts() -> Any:
