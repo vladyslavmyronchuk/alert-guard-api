@@ -5,13 +5,13 @@
 
 ## Архітектура та технології
 
-* **Backend:** Python 3, FastAPI, Uvicorn (порт `5001`), HTTPX
-* **База даних:** SQLite (`api_keys`, `watchlist`, `request_logs`)
-* **Зовнішнє джерело даних:** офіційне API повітряних тривог України (`api.ukrainealarm.com/api/v3`) із багаторівневим кешуванням та fallback-обробкою збоїв
-* **Frontend:** односторінковий SOC-дашборд (`frontend/index.html`) із підтримкою CRUD, інспектора регіонів та API-консолі
-* **Інфраструктура:** Ubuntu VPS, зворотний проксі Nginx, HTTPS (Let's Encrypt), служба `systemd`
-* **Адреса вебзастосунку:** `https://vladyslav-myronchuk.politechlinux.webuniverseua.com`
-* **Адреса API:** `https://api.vladyslav-myronchuk.politechlinux.webuniverseua.com`
+- **Backend:** Python 3, FastAPI, Uvicorn (`127.0.0.1:5001`), HTTPX
+- **База даних:** SQLite (`api_keys`, `watchlist`, `request_logs`)
+- **Зовнішнє джерело даних:** офіційне API повітряних тривог України (`api.ukrainealarm.com/api/v3`) із багаторівневим кешуванням та fallback-обробкою збоїв
+- **Frontend:** односторінковий SOC-дашборд (`app/frontend/index.html`, розгортається в `/var/www/html/index.html`) із підтримкою CRUD, інспектора регіонів та API-консолі
+- **Інфраструктура:** Ubuntu VPS, зворотний проксі Nginx, HTTPS (Let's Encrypt), фонова служба `systemd` (`alert-guard.service`)
+- **Адреса вебзастосунку:** `https://vladyslav-myronchuk.politechlinux.webuniverseua.com`
+- **Адреса API:** `https://api.vladyslav-myronchuk.politechlinux.webuniverseua.com`
 
 ---
 
