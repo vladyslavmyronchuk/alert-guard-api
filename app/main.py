@@ -13,7 +13,6 @@ from app.alarm_client import (
     get_regions,
     get_active_alerts,
     get_region_alert,
-    get_region_history,
     get_sync_status,
 )
 
