@@ -338,7 +338,7 @@
       <div id="kpiAlertCard" class="kpi-card">
         <div class="kpi-label">Об'єкти в зоні тривоги</div>
         <div id="kpiObjAlerts" class="kpi-val">—</div>
-        <div class="kpi-sub">Звірка GET /watchlist/status</div>
+        <div class="kpi-sub">>Звірка статусу об'єктів</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">Активні тривоги в Україні</div>
@@ -346,7 +346,7 @@
         <div class="kpi-sub">Регіонів та громад зараз</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Синхронізація шлюзу</div>
+        <div>Статус зовнішнього шлюзу</div>
         <div id="kpiSyncIndex" class="kpi-val">—</div>
         <div id="kpiRegionsMeta" class="kpi-sub">GET /alerts/sync-status</div>
       </div>
@@ -426,7 +426,7 @@
       <div class="card">
         <div class="card-head">
           <h2>Перевірка конкретного регіону та історії тривог</h2>
-          <span class="pill">GET /alerts/region/{id} • /alerts/history/{id}</span>
+          <span class="pill">Моніторинг регіону</span>
         </div>
         <div class="toolbar">
           <select id="regionSelect" onchange="if(this.value){ document.getElementById('inspectRegionInput').value = this.value; inspectRegion(); }" style="max-width:260px;">
